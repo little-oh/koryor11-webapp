@@ -470,9 +470,10 @@ function writeSummary(worksheet, records, recordIssues) {
     { width: 28 },
     { width: 16 },
     { width: 42 },
+    { width: 64 },
   ];
 
-  worksheet.mergeCells("A1:H1");
+  worksheet.mergeCells("A1:I1");
   worksheet.getCell("A1").value = "สรุปรายงาน ขย.11";
   worksheet.getCell("A2").value = "ตรวจสอบก่อนส่งจริง";
   worksheet.getCell("A4").value = "ลำดับ";
@@ -483,9 +484,14 @@ function writeSummary(worksheet, records, recordIssues) {
   worksheet.getCell("F4").value = "ชื่อแท็บต้นทาง";
   worksheet.getCell("G4").value = "สถานะ";
   worksheet.getCell("H4").value = "ตัวอย่างที่ต้องแก้";
+  worksheet.getCell("I4").value = "หมายเหตุ";
 
   records.forEach((record, idx) => {
     const issues = recordIssues[idx];
+    const notes = buildSplitSummaryLines(record);
+    if (issues.length) {
+      notes.unshift(`มี ${issues.length} จุดที่ต้องตรวจสอบ ดูรายละเอียดในชีต "รายการที่ต้องแก้"`);
+    }
     const row = worksheet.getRow(5 + idx);
     [
       idx + 1,
@@ -496,6 +502,7 @@ function writeSummary(worksheet, records, recordIssues) {
       record.sourceSheet,
       issues.length ? "ต้องตรวจสอบ" : "พร้อมใช้",
       issues.slice(0, 3).join("; ") + (issues.length > 3 ? `; และอีก ${issues.length - 3} รายการ` : ""),
+      notes.join("\n"),
     ].forEach((value, colIdx) => {
       const cell = row.getCell(colIdx + 1);
       cell.value = value;
@@ -512,7 +519,7 @@ function writeSummary(worksheet, records, recordIssues) {
   worksheet.getCell("A1").fill = { type: "pattern", pattern: "solid", fgColor: { argb: "111827" } };
   worksheet.getCell("A1").alignment = { horizontal: "center" };
   worksheet.getCell("A2").font = { color: { argb: "4B5563" } };
-  for (let c = 1; c <= 8; c += 1) {
+  for (let c = 1; c <= 9; c += 1) {
     const cell = worksheet.getRow(4).getCell(c);
     cell.font = { bold: true };
     cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "E5E7EB" } };
@@ -581,15 +588,15 @@ function writeIssueDetails(worksheet, records, recordIssues) {
   }
 }
 
-function writeKy11Sheet(worksheet, record, issues, config) {
-  worksheet.views = [{ showGridLines: false }];
+function writeKy11Sheet(worksheet, record, config) {
+  worksheet.views = [{ showGridLines: true }];
   worksheet.columns = [
-    { key: "A", width: 9 },
-    { key: "B", width: 16 },
-    { key: "C", width: 23 },
-    { key: "D", width: 28 },
-    { key: "E", width: 24 },
-    { key: "F", width: 18 },
+    { key: "A", width: 24 },
+    { key: "B", width: 21 },
+    { key: "C", width: 36 },
+    { key: "D", width: 31 },
+    { key: "E", width: 38 },
+    { key: "F", width: 17 },
   ];
 
   worksheet.mergeCells("A1:E1");
@@ -649,42 +656,30 @@ function writeKy11Sheet(worksheet, record, issues, config) {
   worksheet.getCell("A2").style = titleStyle;
   worksheet.getCell("A3").style = titleStyle;
 
-  [
-    "A4",
-    "A5",
-    "A6",
-    "A7",
-    "A8",
-    "B4",
-    "B5",
-    "B6",
-    "B7",
-    "B8",
-    "C5",
-    "C6",
-    "D5",
-    "D6",
-    "E5",
-    "E6",
-    "F5",
-    "F6",
-  ].forEach((addr) => {
-    worksheet.getCell(addr).font = { name: "Aptos", size: 10, bold: true };
-  });
-
   for (let r = 4; r <= 8; r += 1) {
+    const fill = {
+      type: "pattern",
+      pattern: "solid",
+      fgColor: { argb: r === 8 ? "FFFFF9E7" : "FFE2E2E2" },
+    };
     for (let c = 1; c <= 6; c += 1) {
       const cell = worksheet.getRow(r).getCell(c);
-      cell.style = { ...cell.style, ...headerStyle };
-      applyBorder(cell);
+      cell.style = { ...headerStyle, fill };
+      if (r < 8 && c % 2 === 0) cell.font = { ...headerStyle.font, bold: false };
     }
   }
+  worksheet.mergeCells("B4:F4");
+  worksheet.getCell("B4").alignment = {
+    horizontal: "left",
+    vertical: "middle",
+    indent: 1,
+    shrinkToFit: true,
+  };
 
   for (let r = 9; r < 9 + minRows; r += 1) {
     for (let c = 1; c <= 6; c += 1) {
       const cell = worksheet.getRow(r).getCell(c);
       cell.alignment = { vertical: "top", wrapText: true };
-      applyBorder(cell);
     }
     worksheet.getRow(r).getCell(1).alignment = { horizontal: "center", vertical: "top" };
     worksheet.getRow(r).getCell(2).alignment = { horizontal: "center", vertical: "top" };
@@ -716,26 +711,6 @@ function writeKy11Sheet(worksheet, record, issues, config) {
       fgColor: { argb: "FEF3C7" },
     };
   }
-
-  let footerRow = 9 + minRows + 1;
-  for (const line of buildSplitSummaryLines(record)) {
-    worksheet.mergeCells(`A${footerRow}:F${footerRow}`);
-    worksheet.getCell(`A${footerRow}`).value = line;
-    worksheet.getCell(`A${footerRow}`).font = { size: 9 };
-    worksheet.getCell(`A${footerRow}`).alignment = { wrapText: true };
-    footerRow += 1;
-  }
-
-  if (issues.length) {
-    worksheet.mergeCells(`A${footerRow}:F${footerRow}`);
-    worksheet.getCell(`A${footerRow}`).value = `มี ${issues.length} จุดที่ต้องตรวจสอบ ดูรายละเอียดในชีต "รายการที่ต้องแก้"`;
-    worksheet.getCell(`A${footerRow}`).font = { color: { argb: "9A3412" }, size: 9 };
-    worksheet.getCell(`A${footerRow}`).fill = {
-      type: "pattern",
-      pattern: "solid",
-      fgColor: { argb: "FFF7ED" },
-    };
-  }
 }
 
 async function convert(inputPath, outputPath, config = {}) {
@@ -756,7 +731,7 @@ async function convert(inputPath, outputPath, config = {}) {
   for (let i = 0; i < records.length; i += 1) {
     const record = records[i];
     const sheet = workbook.addWorksheet(safeSheetName(record.drugName || record.sourceSheet, usedNames));
-    writeKy11Sheet(sheet, record, recordIssues[i], config);
+    writeKy11Sheet(sheet, record, config);
   }
 
   const resolvedOutputPath = resolveOutputPath(outputPath, records);
