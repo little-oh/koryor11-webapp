@@ -93,6 +93,7 @@ async function makeOutputForInput(runDir, fileName, base64, customerNames) {
   const outputPath = path.join(runDir, outName);
   const result = await converter.convert(inputPath, outputPath, {
     demoRandomNames: true,
+    practiceLabel: true,
     customerNames,
   });
   const outputBytes = await fs.readFile(result.outputPath);
