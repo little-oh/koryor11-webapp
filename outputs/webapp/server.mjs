@@ -164,14 +164,20 @@ async function handleApiConvert(req, res) {
     return sendJson(res, 400, { error: "Please select at least one customer list before converting" });
   }
 
+  const storedNames = await loadCustomerNamesFromStoredSlots(customerSlotIds);
+  if (!storedNames.length) {
+    return sendJson(res, 400, { error: "Selected customer list has no usable names" });
+  }
+  const customerNames = body.excludeEnglishNames === false
+    ? storedNames
+    : storedNames.filter((name) => !/\p{Script=Latin}/u.test(name) || /\p{Script=Thai}/u.test(name));
+  if (!customerNames.length) {
+    return sendJson(res, 400, { error: "ไม่เหลือชื่อให้สุ่มหลังตัดชื่อภาษาอังกฤษ กรุณาเลือกไฟล์อื่นหรือเอาติ๊กตัวกรองออก" });
+  }
+
   const runId = `${Date.now()}-${randomUUID().slice(0, 8)}`;
   const runDir = path.join(RUNS_DIR, runId);
   await fs.mkdir(runDir, { recursive: true });
-  const customerNames = await loadCustomerNamesFromStoredSlots(customerSlotIds);
-  if (!customerNames.length) {
-    return sendJson(res, 400, { error: "Selected customer list has no usable names" });
-  }
-
   const results = [];
   for (const file of files) {
     results.push(await makeOutputForInput(runDir, file.name, file.base64, customerNames));

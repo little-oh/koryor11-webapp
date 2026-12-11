@@ -6,6 +6,7 @@ const fileList = document.querySelector("#fileList");
 const statusEl = document.querySelector("#status");
 const resultsEl = document.querySelector("#results");
 const customerSlotsEl = document.querySelector("#customerSlots");
+const excludeEnglishNamesEl = document.querySelector("#excludeEnglishNames");
 const refreshCustomersBtn = document.querySelector("#refreshCustomersBtn");
 
 const MAX_UPLOADS = 10;
@@ -263,6 +264,7 @@ convertBtn.addEventListener("click", async () => {
   }
 
   const customerSlotIds = selectedCustomerSlotIds();
+  const excludeEnglishNames = excludeEnglishNamesEl.checked;
   if (!customerSlotIds.length) {
     const message = "ยังไม่ได้เลือก customer list จึงแปลงไฟล์ไม่ได้";
     setStatus(message);
@@ -282,7 +284,7 @@ convertBtn.addEventListener("click", async () => {
     const response = await fetch("/api/convert", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ files, customerSlotIds }),
+      body: JSON.stringify({ files, customerSlotIds, excludeEnglishNames }),
     });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "Conversion failed");
